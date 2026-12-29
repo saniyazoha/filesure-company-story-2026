@@ -7,7 +7,7 @@ import {
   formatRawAmount,
 } from '../utils/format.js';
 
-export default function FinancialTable({ yearlyStory }) {
+export default function FinancialTable({ yearlyStory, showHeader = true }) {
   const [expandedYears, setExpandedYears] = useState(() => new Set());
 
   function toggleYear(fy) {
@@ -20,13 +20,15 @@ export default function FinancialTable({ yearlyStory }) {
   }
 
   return (
-    <section aria-labelledby="history-heading" className="section">
-      <div className="section__header">
-        <h2 id="history-heading" className="section__title">Financial History</h2>
-        <p className="section__subtitle">
-          Year-wise accounts table with original units, revisions, gaps, and flagged anomalies.
-        </p>
-      </div>
+    <section aria-labelledby={showHeader ? 'history-heading' : undefined} className="section">
+      {showHeader && (
+        <div className="section__header">
+          <h2 id="history-heading" className="section__title">Financial History</h2>
+          <p className="section__subtitle">
+            Year-wise accounts table with original units, revisions, gaps, and flagged anomalies.
+          </p>
+        </div>
+      )}
 
       <div className="card table-card">
         <div className="table-scroll">

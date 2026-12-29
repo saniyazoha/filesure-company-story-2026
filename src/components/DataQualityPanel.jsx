@@ -3,7 +3,12 @@ import { humanizeCode } from '../utils/format.js';
 
 const SEVERITY_ORDER = { high: 0, medium: 1, low: 2 };
 
-export default function DataQualityPanel({ warnings, warningSummary, auditTrail }) {
+export default function DataQualityPanel({
+  warnings,
+  warningSummary,
+  auditTrail,
+  showHeader = true,
+}) {
   const [severityFilter, setSeverityFilter] = useState('all');
 
   const counts = warningSummary?.bySeverity ?? { high: 0, medium: 0, low: 0 };
@@ -20,14 +25,24 @@ export default function DataQualityPanel({ warnings, warningSummary, auditTrail 
   }, [warnings, severityFilter]);
 
   return (
-    <section id="data-quality" aria-labelledby="quality-heading" className="section">
+    <section
+      id="data-quality"
+      aria-labelledby={showHeader ? 'quality-heading' : undefined}
+      className="section"
+    >
       <div className="section__header section__header--row">
-        <div>
-          <h2 id="quality-heading" className="section__title">Data Quality &amp; Warnings</h2>
-          <p className="section__subtitle">
-            Automated validation findings with affected filing IDs, evidence, and handling decisions.
-          </p>
-        </div>
+        {showHeader ? (
+          <div>
+            <h2 id="quality-heading" className="section__title">Data Quality &amp; Warnings</h2>
+            <p className="section__subtitle">
+              Automated validation findings with affected filing IDs, evidence, and handling decisions.
+            </p>
+          </div>
+        ) : (
+          <span className="filter-count-label">
+            Showing {filteredWarnings.length} of {total} warning{total === 1 ? '' : 's'}
+          </span>
+        )}
 
         <div className="filter-pills" role="group" aria-label="Filter warnings by severity">
           {[

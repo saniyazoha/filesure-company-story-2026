@@ -8,10 +8,9 @@ import {
 } from '../utils/format.js';
 
 const CHART_WIDTH = 920;
-const CHART_HEIGHT = 340;
 const MARGIN = { top: 28, right: 24, bottom: 52, left: 66 };
 
-function computeNiceScale(values, { includeZero = true, tickCount = 5 } = {}) {
+function computeNiceScale(values, { includeZero = true, tickCount = 6 } = {}) {
   const finiteValues = values.filter((v) => typeof v === 'number' && Number.isFinite(v));
   if (finiteValues.length === 0) {
     return { min: 0, max: 100, ticks: [0, 25, 50, 75, 100] };
@@ -47,12 +46,20 @@ function computeNiceScale(values, { includeZero = true, tickCount = 5 } = {}) {
   return { min, max, ticks };
 }
 
-export default function FinancialChart({ yearlyStory }) {
+export default function FinancialChart({
+  yearlyStory,
+  compact = false,
+  showHeader = true,
+  title = 'Financial Performance',
+  subtitle = 'Annual revenue and profit in INR lakhs (as-reported values; no silent corrections).',
+  headerAction = null,
+}) {
   const [viewMode, setViewMode] = useState('both'); // 'both' | 'profit'
   const [activeIndex, setActiveIndex] = useState(null);
 
+  const chartHeight = compact ? 270 : 340;
   const plotWidth = CHART_WIDTH - MARGIN.left - MARGIN.right;
-  const plotHeight = CHART_HEIGHT - MARGIN.top - MARGIN.bottom;
+  const plotHeight = chartHeight - MARGIN.top - MARGIN.bottom;
 
   const scale = useMemo(() => {
     const vals = [];
@@ -65,8 +72,8 @@ export default function FinancialChart({ yearlyStory }) {
         vals.push(entry.profitLakhs);
       }
     }
-    return computeNiceScale(vals, { includeZero: true, tickCount: 6 });
-  }, [yearlyStory, viewMode]);
+    return computeNiceScale(vals, { includeZero: true, tickCount: compact ? 5 : 6 });
+  }, [yearlyStory, viewMode, compact]);
 
   const toY = (val) => {
     const ratio = (val - scale.min) / (scale.max - scale.min || 1);
@@ -82,79 +89,90 @@ export default function FinancialChart({ yearlyStory }) {
   const hasRevised = yearlyStory.some((y) => y.isRevised);
 
   return (
-    <section aria-labelledby="performance-heading" className="section">
-      <div className="section__header section__header--row">
-        <div>
-          <h2 id="performance-heading" className="section__title">Financial Performance</h2>
-          <p className="section__subtitle">
-            Annual revenue and profit in INR lakhs (as-reported values; no silent corrections).
-          </p>
+    <section className={showHeader ? 'section' : 'panel-block'}>
+      {showHeader && (
+        <div className="section__header section__header--row">
+          <div>
+            <h2 className="section__title">{title}</h2>
+            <p className="section__subtitle">{subtitle}</p>
+          </div>
+          <div className="header-controls-inline">
+            {!compact && (
+              <div className="segmented-control" role="group" aria-label="Chart view mode">
+                <button
+                  type="button"
+                  className={`segmented-control__btn ${viewMode === 'both' ? 'is-active' : ''}`}
+                  onClick={() => setViewMode('both')}
+                  aria-pressed={viewMode === 'both'}
+                >
+                  Revenue &amp; Profit
+                </button>
+                <button
+                  type="button"
+                  className={`segmented-control__btn ${viewMode === 'profit' ? 'is-active' : ''}`}
+                  onClick={() => setViewMode('profit')}
+                  aria-pressed={viewMode === 'profit'}
+                >
+                  Profit Focus
+                </button>
+              </div>
+            )}
+            {headerAction}
+          </div>
         </div>
-        <div className="segmented-control" role="group" aria-label="Chart view mode">
-          <button
-            type="button"
-            className={`segmented-control__btn ${viewMode === 'both' ? 'is-active' : ''}`}
-            onClick={() => setViewMode('both')}
-            aria-pressed={viewMode === 'both'}
-          >
-            Revenue &amp; Profit
-          </button>
-          <button
-            type="button"
-            className={`segmented-control__btn ${viewMode === 'profit' ? 'is-active' : ''}`}
-            onClick={() => setViewMode('profit')}
-            aria-pressed={viewMode === 'profit'}
-          >
-            Profit Focus
-          </button>
-        </div>
-      </div>
+      )}
 
       <div className="card chart-card">
-        <div className="chart-legend" aria-label="Chart legend">
-          {viewMode === 'both' && (
+        <div className="chart-toolbar">
+          <div className="chart-legend" aria-label="Chart legend">
+            {viewMode === 'both' && (
+              <span className="legend-item">
+                <span className="legend-swatch legend-swatch--revenue" aria-hidden="true" />
+                Revenue (₹ L)
+              </span>
+            )}
             <span className="legend-item">
-              <span className="legend-swatch legend-swatch--revenue" aria-hidden="true" />
-              Revenue (₹ L)
+              <span className="legend-swatch legend-swatch--profit" aria-hidden="true" />
+              Profit (₹ L)
             </span>
-          )}
-          <span className="legend-item">
-            <span className="legend-swatch legend-swatch--profit" aria-hidden="true" />
-            Profit (₹ L)
-          </span>
-          <span className="legend-item">
-            <span className="legend-swatch legend-swatch--loss" aria-hidden="true" />
-            Net loss (₹ L)
-          </span>
-          {hasMissing && (
             <span className="legend-item">
-              <span className="legend-swatch legend-swatch--missing" aria-hidden="true" />
-              Missing FY (not zero)
+              <span className="legend-swatch legend-swatch--loss" aria-hidden="true" />
+              Net loss (₹ L)
             </span>
-          )}
-          {hasRevised && (
-            <span className="legend-item">
-              <span className="legend-swatch legend-swatch--revised" aria-hidden="true" />
-              Revised filing
-            </span>
-          )}
-          {hasFlagged && (
-            <span className="legend-item">
-              <span className="legend-swatch legend-swatch--flagged" aria-hidden="true" />
-              Flagged anomaly
-            </span>
-          )}
+            {hasMissing && (
+              <span className="legend-item">
+                <span className="legend-swatch legend-swatch--missing" aria-hidden="true" />
+                Missing FY
+              </span>
+            )}
+            {hasRevised && !compact && (
+              <span className="legend-item">
+                <span className="legend-swatch legend-swatch--revised" aria-hidden="true" />
+                Revised filing
+              </span>
+            )}
+            {hasFlagged && (
+              <span className="legend-item">
+                <span className="legend-swatch legend-swatch--flagged" aria-hidden="true" />
+                Flagged anomaly
+              </span>
+            )}
+          </div>
         </div>
 
         <figure className="chart-figure">
           <div className="chart-scroll">
             <svg
-              viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
-              className="financial-chart-svg"
+              viewBox={`0 0 ${CHART_WIDTH} ${chartHeight}`}
+              className={`financial-chart-svg ${compact ? 'financial-chart-svg--compact' : ''}`}
               role="img"
               aria-label="Bar chart showing annual revenue and profit in INR lakhs by financial year"
             >
               <defs>
+                <linearGradient id="purple-bar-grad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#7c3aed" />
+                  <stop offset="100%" stopColor="#5b21b6" />
+                </linearGradient>
                 <pattern
                   id="missing-hatch"
                   width="8"
@@ -162,11 +180,10 @@ export default function FinancialChart({ yearlyStory }) {
                   patternUnits="userSpaceOnUse"
                   patternTransform="rotate(45)"
                 >
-                  <line x1="0" y1="0" x2="0" y2="8" stroke="#cbd5e1" strokeWidth="2" />
+                  <line x1="0" y1="0" x2="0" y2="8" stroke="#d8b4fe" strokeWidth="1.75" />
                 </pattern>
               </defs>
 
-              {/* Horizontal gridlines and Y-axis tick labels */}
               {scale.ticks.map((tick) => {
                 const y = toY(tick);
                 const isZero = tick === 0;
@@ -177,7 +194,7 @@ export default function FinancialChart({ yearlyStory }) {
                       y1={y}
                       x2={CHART_WIDTH - MARGIN.right}
                       y2={y}
-                      stroke={isZero ? '#64748b' : '#e2e8f0'}
+                      stroke={isZero ? '#94a3b8' : '#ede9fe'}
                       strokeWidth={isZero ? 1.5 : 1}
                     />
                     <text
@@ -192,7 +209,6 @@ export default function FinancialChart({ yearlyStory }) {
                 );
               })}
 
-              {/* Y-axis unit caption */}
               <text
                 x={MARGIN.left}
                 y={MARGIN.top - 12}
@@ -202,14 +218,13 @@ export default function FinancialChart({ yearlyStory }) {
                 INR Lakhs
               </text>
 
-              {/* Bars / Missing slots per FY */}
               {yearlyStory.map((entry, idx) => {
                 const slotX = MARGIN.left + idx * slotWidth;
                 const centerX = slotX + slotWidth / 2;
                 const isActive = activeIndex === idx;
 
                 if (entry.isMissing) {
-                  const boxWidth = Math.max(slotWidth * 0.62, 24);
+                  const boxWidth = Math.max(slotWidth * 0.6, 24);
                   return (
                     <g
                       key={entry.financialYear}
@@ -226,10 +241,10 @@ export default function FinancialChart({ yearlyStory }) {
                         y={MARGIN.top + 6}
                         width={boxWidth}
                         height={plotHeight - 10}
-                        rx="4"
+                        rx="6"
                         fill="url(#missing-hatch)"
-                        fillOpacity="0.65"
-                        stroke={isActive ? '#475569' : '#cbd5e1'}
+                        fillOpacity="0.45"
+                        stroke={isActive ? '#7c3aed' : '#d8b4fe'}
                         strokeDasharray="4 3"
                         strokeWidth={isActive ? 1.5 : 1}
                       />
@@ -243,7 +258,7 @@ export default function FinancialChart({ yearlyStory }) {
                       </text>
                       <text
                         x={centerX}
-                        y={CHART_HEIGHT - 22}
+                        y={chartHeight - 22}
                         textAnchor="middle"
                         className="chart-x-label chart-x-label--muted"
                       >
@@ -264,13 +279,13 @@ export default function FinancialChart({ yearlyStory }) {
 
                 const revVal = entry.revenueLakhs ?? 0;
                 const revY = revVal >= 0 ? toY(revVal) : zeroY;
-                const revH = Math.max(Math.abs(toY(revVal) - zeroY), revVal !== 0 ? 2.5 : 0);
+                const revH = Math.max(Math.abs(toY(revVal) - zeroY), revVal !== 0 ? 3 : 0);
 
                 const profVal = entry.profitLakhs ?? 0;
                 const profY = profVal >= 0 ? toY(profVal) : zeroY;
-                const profH = Math.max(Math.abs(toY(profVal) - zeroY), profVal !== 0 ? 2.5 : 0);
+                const profH = Math.max(Math.abs(toY(profVal) - zeroY), profVal !== 0 ? 3 : 0);
 
-                const revFill = entry.hasAnomaly ? '#d97706' : '#164266';
+                const revFill = entry.hasAnomaly ? '#d97706' : 'url(#purple-bar-grad)';
                 const profFill = entry.hasAnomaly
                   ? '#f59e0b'
                   : profVal < 0
@@ -294,24 +309,22 @@ export default function FinancialChart({ yearlyStory }) {
                     onBlur={() => setActiveIndex(null)}
                     aria-label={`FY ${entry.financialYear}: Revenue ${formatLakhs(entry.revenueLakhs)}, Profit ${formatLakhs(entry.profitLakhs)}${entry.hasAnomaly ? ', flagged anomaly' : ''}${entry.isRevised ? ', revised filing' : ''}`}
                   >
-                    {/* Hover highlight band */}
                     <rect
                       x={slotX + 3}
                       y={MARGIN.top}
                       width={Math.max(slotWidth - 6, 10)}
                       height={plotHeight}
-                      rx="6"
-                      fill={isActive ? 'rgba(22, 66, 102, 0.055)' : 'transparent'}
+                      rx="8"
+                      fill={isActive ? 'rgba(109, 40, 217, 0.06)' : 'transparent'}
                     />
 
-                    {/* Revenue bar */}
                     {viewMode === 'both' && entry.revenueLakhs !== null && (
                       <rect
                         x={revX}
                         y={revY}
                         width={barWidth}
                         height={revH}
-                        rx="3"
+                        rx="4"
                         fill={revFill}
                         stroke={entry.hasAnomaly ? '#92400e' : 'none'}
                         strokeDasharray={entry.hasAnomaly ? '3 2' : 'none'}
@@ -319,14 +332,13 @@ export default function FinancialChart({ yearlyStory }) {
                       />
                     )}
 
-                    {/* Profit / Loss bar */}
                     {entry.profitLakhs !== null && (
                       <rect
                         x={profX}
                         y={profY}
                         width={barWidth}
                         height={profH}
-                        rx="3"
+                        rx="4"
                         fill={profFill}
                         stroke={entry.hasAnomaly ? '#92400e' : 'none'}
                         strokeDasharray={entry.hasAnomaly ? '3 2' : 'none'}
@@ -334,7 +346,6 @@ export default function FinancialChart({ yearlyStory }) {
                       />
                     )}
 
-                    {/* Anomaly flag marker */}
                     {entry.hasAnomaly && (
                       <g transform={`translate(${centerX}, ${Math.max(indicatorY, MARGIN.top + 8)})`}>
                         <path
@@ -355,22 +366,20 @@ export default function FinancialChart({ yearlyStory }) {
                       </g>
                     )}
 
-                    {/* Revised indicator ring */}
                     {!entry.hasAnomaly && entry.isRevised && (
                       <circle
                         cx={centerX}
                         cy={Math.max(indicatorY, MARGIN.top + 6)}
                         r="4"
-                        fill="#e0f2fe"
-                        stroke="#0369a1"
-                        strokeWidth="1.5"
+                        fill="#ede9fe"
+                        stroke="#6d28d9"
+                        strokeWidth="1.6"
                       />
                     )}
 
-                    {/* X-axis FY label */}
                     <text
                       x={centerX}
-                      y={CHART_HEIGHT - 22}
+                      y={chartHeight - 22}
                       textAnchor="middle"
                       className={`chart-x-label ${entry.hasAnomaly ? 'chart-x-label--warn' : ''}`}
                     >
@@ -382,7 +391,6 @@ export default function FinancialChart({ yearlyStory }) {
             </svg>
           </div>
 
-          {/* Interactive detail readout strip (always clean, never clips on mobile) */}
           <div className="chart-inspector" aria-live="polite">
             {activeEntry ? (
               activeEntry.isMissing ? (
@@ -420,7 +428,7 @@ export default function FinancialChart({ yearlyStory }) {
               )
             ) : (
               <p className="chart-inspector__hint">
-                Hover or focus any year bar to inspect normalized figures, original filing units, and status.
+                Hover or focus any year bar to inspect normalized INR lakhs, raw units, and status.
               </p>
             )}
           </div>

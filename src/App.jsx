@@ -1,16 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
 import { processCompanyFilings } from './utils/story.js';
 import { slugify } from './utils/format.js';
-import Header from './components/Header.jsx';
-import OverviewCards from './components/OverviewCards.jsx';
-import FinancialChart from './components/FinancialChart.jsx';
-import FinancialTable from './components/FinancialTable.jsx';
-import CompanyTimeline from './components/CompanyTimeline.jsx';
-import DataQualityPanel from './components/DataQualityPanel.jsx';
+import { ROUTES, useHashRoute } from './utils/router.js';
+import Sidebar from './components/Sidebar.jsx';
+import { BrandLogoIcon, MenuIcon } from './components/Icons.jsx';
+import DashboardPage from './pages/DashboardPage.jsx';
+import FinancialsPage from './pages/FinancialsPage.jsx';
+import EventsPage from './pages/EventsPage.jsx';
+import DataQualityPage from './pages/DataQualityPage.jsx';
+import DataPage from './pages/DataPage.jsx';
 
 export default function App() {
+  const [route, navigate] = useHashRoute();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
   const [status, setStatus] = useState('loading'); // 'loading' | 'ready' | 'error'
   const [story, setStory] = useState(null);
+  const [rawData, setRawData] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
 
   const loadFilings = useCallback(async (signal) => {
@@ -23,8 +29,9 @@ export default function App() {
       if (!response.ok) {
         throw new Error(`Unable to load filings.json (HTTP ${response.status}).`);
       }
-      const rawData = await response.json();
-      const { story: processedStory } = processCompanyFilings(rawData);
+      const fetchedRaw = await response.json();
+      const { story: processedStory } = processCompanyFilings(fetchedRaw);
+      setRawData(fetchedRaw);
       setStory(processedStory);
       setStatus('ready');
     } catch (err) {
@@ -101,28 +108,85 @@ export default function App() {
     );
   }
 
-  return (
-    <div className="app-shell">
-      <Header story={story} onDownloadJson={handleDownloadJson} />
+  const activeRouteMeta = ROUTES.find((r) => r.key === route) ?? ROUTES[0];
+  const warningCount = story.warningSummary?.totalWarnings ?? 0;
+  const highWarningCount = story.warningSummary?.bySeverity?.high ?? 0;
 
-      <main className="dashboard-main">
-        <OverviewCards story={story} />
-        <FinancialChart yearlyStory={story.yearlyStory} />
-        <FinancialTable yearlyStory={story.yearlyStory} />
-        <CompanyTimeline events={story.events} />
-        <DataQualityPanel
-          warnings={story.warnings}
-          warningSummary={story.warningSummary}
-          auditTrail={story.auditTrail}
+  let activePage = null;
+  switch (route) {
+    case 'financials':
+      activePage = <FinancialsPage story={story} />;
+      break;
+    case 'events':
+      activePage = <EventsPage story={story} />;
+      break;
+    case 'data-quality':
+      activePage = <DataQualityPage story={story} />;
+      break;
+    case 'data':
+      activePage = (
+        <DataPage
+          story={story}
+          rawData={rawData}
+          onDownloadJson={handleDownloadJson}
         />
-      </main>
+      );
+      break;
+    case 'dashboard':
+    default:
+      activePage = (
+        <DashboardPage
+          story={story}
+          onDownloadJson={handleDownloadJson}
+          onNavigate={navigate}
+        />
+      );
+      break;
+  }
 
-      <footer className="dashboard-footer">
-        <div className="dashboard-footer__inner">
-          <span>{story.company ?? 'Company Story Dashboard'} · Generated via FileSure data pipeline</span>
-          <span>All monetary amounts displayed in INR lakhs · Source data unmodified</span>
+  return (
+    <div className="workspace-layout">
+      <Sidebar
+        activeRoute={route}
+        onNavigate={navigate}
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        company={story.company}
+        warningCount={warningCount}
+        highWarningCount={highWarningCount}
+      />
+
+      <div className="workspace-content">
+        {/* Compact mobile/tablet top bar with collapsible sidebar toggle */}
+        <div className="mobile-topbar">
+          <button
+            type="button"
+            className="mobile-menu-btn"
+            onClick={() => setSidebarOpen(true)}
+            aria-label="Open navigation menu"
+            aria-expanded={sidebarOpen}
+          >
+            <MenuIcon size={20} />
+          </button>
+          <div className="mobile-topbar__brand">
+            <span className="sidebar__logo sidebar__logo--sm" aria-hidden="true">
+              <BrandLogoIcon size={16} />
+            </span>
+            <span className="mobile-topbar__title">
+              FileSure · {activeRouteMeta.label}
+            </span>
+          </div>
         </div>
-      </footer>
+
+        <main className="workspace-main">{activePage}</main>
+
+        <footer className="workspace-footer">
+          <div className="workspace-footer__inner">
+            <span>{story.company ?? 'FileSure Company Story'} · Multi-page analytics workspace</span>
+            <span>All monetary amounts in INR lakhs · Source data unmodified</span>
+          </div>
+        </footer>
+      </div>
     </div>
   );
 }
